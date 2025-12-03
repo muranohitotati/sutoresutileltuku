@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ストレスチェッカー</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d0d10; /* 極端にダークな背景 */
+            color: #e7e9ea;
+        }
+        .container-box {
+            max-width: 768px; /* 少し広く */
+            margin: 2rem auto;
+            padding: 2rem;
+            background-color: #1a1a1f; 
+            border-radius: 2rem;
+            border: 2px solid #2f3336;
+            min-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7);
+        }
+        /* プライマリボタン - 緊急性を示す赤と青のグラデーション */
+        .btn-primary {
+            background: linear-gradient(90deg, #1d9bf0, #ef4444);
+            color: white;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            padding: 1rem 2.5rem;
+            border-radius: 9999px;
+            transition: all 0.2s;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(29, 155, 240, 0.4);
+        }
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(29, 155, 240, 0.6);
+        }
+        .btn-secondary {
+            background-color: #202327;
+            color: #1d9bf0;
+            border: 1px solid #1d9bf0;
+            font-weight: 600;
+            padding: 0.75rem 2rem;
+            border-radius: 9999px;
+        }
+        .btn-secondary:hover {
+            background-color: #2f3336;
+        }
+        .answer-option {
+            background-color: #202327;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s;
+            border: 2px solid #2f3336;
+        }
+        .answer-option:hover {
+            background-color: #2f3336;
+        }
+        .answer-option.selected {
+            border-color: #ef4444; /* 選択は警告色 */
+            background-color: rgba(239, 68, 68, 0.1);
+            font-weight: 600;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #1d9bf0, #ef4444);
+            transition: width 0.4s cubic-bezier(0.25, 0.8, 0.5, 1);
+        }
+        
+        /* スコアの色分けとフォント強調 */
+        .score-level-5 { color: #f4212e; /* 危機 */ font-weight: 900; }
+        .score-level-4 { color: #ffad1f; /* 重度 */ font-weight: 900; }
+        .score-level-3 { color: #ffd400; /* 中度 */ font-weight: 800; }
+        .score-level-2 { color: #81d4fa; /* 軽度 */ font-weight: 700; }
+        .score-level-1 { color: #38a169; /* 低度 */ font-weight: 600; }
+
+        /* レーダーチャートのスタイル */
+        .radar-chart {
+            background-color: #202327;
+            border-radius: 1rem;
+            padding: 1rem;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <div class="container-box">
+        <!-- メインコンテンツエリア -->
+        <div id="main-content">
+            <!-- 各画面が切り替わる -->
+        </div>
+
+        <!-- 広告/フッターエリア -->
+        <div id="footer-ad-container" class="mt-8">
+            <a href="https://lin.ee/1oD9WgQ" target="_blank" class="ad-button bg-[#38a169] hover:bg-[#2f855a] text-white font-extrabold py-3 rounded-xl shadow-lg block text-center transition duration-200">
+                無料ツールはこちら
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // --------------------------------------------------
+        // 定数と変数の設定
+        // --------------------------------------------------
+        const QUESTIONS = [
+            // 身体症状 (Physical Symptoms) - 4問, Max 12点
+            { category: "身体症状", key: "physical", text: "この1ヶ月、満足のいく睡眠が取れていますか？", maxScore: 3, options: [{ label: "よく眠れる", score: 0 }, { label: "時々眠れない", score: 1 }, { label: "あまり眠れない", score: 2 }, { label: "全く眠れない", score: 3 }] },
+            { category: "身体症状", key: "physical", text: "頭痛、胃痛、または慢性的な痛みが週に数回以上ありますか？", maxScore: 3, options: [{ label: "ほとんどない", score: 0 }, { label: "月に数回ある", score: 1 }, { label: "週に数回ある", score: 2 }, { label: "毎日ある", score: 3 }] },
+            { category: "身体症状", key: "physical", text: "食欲や体重に深刻な変化が見られますか？", maxScore: 3, options: [{ label: "全く変化なし", score: 0 }, { label: "少し変化あり", score: 1 }, { label: "かなり変化あり", score: 2 }, { label: "深刻な変化あり", score: 3 }] },
+            { category: "身体症状", key: "physical", text: "常にだるく、休息しても疲れが取れませんか？", maxScore: 3, options: [{ label: "感じない", score: 0 }, { label: "時々感じる", score: 1 }, { label: "強く感じる", score: 2 }, { label: "常に感じる", score: 3 }] },
+            
+            // 精神状態 (Mental State) - 4問, Max 12点
+            { category: "精神状態", key: "mental", text: "集中力が続かず、簡単な作業でミスが増加していますか？", maxScore: 3, options: [{ label: "集中できる", score: 0 }, { label: "少し集中できない", score: 1 }, { label: "かなり集中できない", score: 2 }, { label: "全く集中できない", score: 3 }] },
+            { category: "精神状態", key: "mental", text: "些細なことで激しくイライラしたり、感情のコントロールが困難ですか？", maxScore: 3, options: [{ label: "ほとんどない", score: 0 }, { label: "たまにある", score: 1 }, { label: "時々ある", score: 2 }, { label: "頻繁にある", score: 3 }] },
+            { category: "精神状態", key: "mental", text: "物事への興味や意欲が失せ、楽しいと感じることがなくなりましたか？", maxScore: 3, options: [{ label: "よくある", score: 0 }, { label: "たまにある", score: 1 }, { label: "あまりない", score: 2 }, { label: "全くない", score: 3 }] },
+            { category: "精神状態", key: "mental", text: "将来への強い不安、または絶望感に襲われることがありますか？", maxScore: 3, options: [{ label: "感じない", score: 0 }, { label: "少し感じる", score: 1 }, { label: "強く感じる", score: 2 }, { label: "常に感じる", score: 3 }] },
+
+            // 人間関係・環境 (Relationships/Environment) - 2問, Max 6点
+            { category: "人間関係・環境", key: "social", text: "職場や家庭内の人間関係が、あなたにとって最も大きな負担源ですか？", maxScore: 3, options: [{ label: "感じない", score: 0 }, { label: "時々感じる", score: 1 }, { label: "強く感じる", score: 2 }, { label: "非常に強く感じる", score: 3 }] },
+            { category: "人間関係・環境", key: "social", text: "趣味やリラックスできる時間が、ほぼ全く確保できていませんか？", maxScore: 3, options: [{ label: "確保できている", score: 0 }, { label: "少し確保できていない", score: 1 }, { label: "ほとんどできていない", score: 2 }, { label: "全くできていない", score: 3 }] }
+        ];
+        
+        const TOTAL_QUESTIONS = QUESTIONS.length;
+        const MAX_TOTAL_SCORE = TOTAL_QUESTIONS * 3; // 30点
+
+        // カテゴリごとの最大スコア
+        const MAX_CATEGORY_SCORES = {
+            physical: 12, // 身体症状 (4問 * 3点)
+            mental: 12,   // 精神状態 (4問 * 3点)
+            social: 6     // 人間関係・環境 (2問 * 3点)
+        };
+        
+        let currentQuestionIndex = 0;
+        let totalScore = 0;
+        let selectedScore = null;
+        let categoryScores = { physical: 0, mental: 0, social: 0 }; 
+
+        const mainContent = document.getElementById('main-content');
+
+        // --------------------------------------------------
+        // 分析・評価ロジック
+        // --------------------------------------------------
+
+        /**
+         * 総合スコアに基づいて評価レベルを決定し、スタイルを返す
+         */
+        const getResultAnalysis = (score) => {
+            const ratio = score / MAX_TOTAL_SCORE;
+            let level, message, colorClass, title, actionPlan;
+
+            if (ratio <= 0.2) { // 0-6点
+                title = "低度 (健全)";
+                message = "ストレスは極めて低く、非常に高い回復力を持っています。このバランスを維持するため、現在の自己管理を継続してください。";
+                colorClass = "score-level-1";
+                actionPlan = [
+                    "【現状維持】: 週に一度、心身の調子を振り返る時間を設けて、小さな変化も見逃さないようにする。",
+                    "【予防】: 新しい趣味や学びを取り入れ、精神的な活力を維持する。",
+                    "【感謝】: 良好な健康状態に感謝し、周囲にもポジティブな影響を与える。"
+                ];
+            } else if (ratio <= 0.4) { // 7-12点
+                title = "軽度 (要注意)";
+                message = "日常的な負担により、少しずつ疲労が溜まり始めています。体はまだ持ちこたえていますが、意識的なケアを怠ると、すぐに悪化する可能性があります。";
+                colorClass = "score-level-2";
+                actionPlan = [
+                    "【休息の計画】: 週末に完全に仕事から離れる「デジタルデトックス」を半日実施する。",
+                    "【質の向上】: 睡眠前のカフェインやスマホ使用を控え、睡眠の質を意識的に改善する。",
+                    "【軽い発散】: 軽く汗をかく程度の運動を週に2回取り入れ、身体的な緊張を緩和する。"
+                ];
+            } else if (ratio <= 0.6) { // 13-18点
+                title = "中度 (緊急警報発令)";
+                message = "あなたの心身は、既に無視できないレベルの負荷にさらされています。このスコアは、近い将来に本格的な不調を引き起こす**高確率のリスク**を示唆しています。**自己過信は危険です。**";
+                colorClass = "score-level-3";
+                actionPlan = [
+                    "【行動抑制】: 今週中に残業や余分な約束をすべてキャンセルし、活動量を20%削減する。",
+                    "【専門家への意識】: 信頼できる医療機関（心療内科など）の情報を集め、必要に応じてすぐに相談できるよう準備する。",
+                    "【境界線の確立】: 職場の人間関係など、ストレス源に対して「ノー」と言う勇気を持ち、自己防衛の境界線を確立する。"
+                ];
+            } else if (ratio <= 0.8) { // 19-24点
+                title = "重度 (危険域突入)";
+                message = "心身のシステムが限界を超え、いつ破綻してもおかしくない**危険な領域**に突入しています。**この状態は、あなたのキャリアや人生を深刻に脅かします。** すぐに行動を変えなければなりません。";
+                colorClass = "score-level-4";
+                actionPlan = [
+                    "【即時停止】: 直属の上司または家族に状況を伝え、最低3日間の完全休養を取得する（可能であれば休職を検討）。",
+                    "【睡眠優先】: 他の全てを犠牲にしてでも、毎日8時間以上の暗く静かな睡眠を確保する。",
+                    "【専門家による介入】: 遅滞なく心療内科または精神科を受診し、専門家による治療を開始する。これは必須です。"
+                ];
+            } else { // 25-30点
+                title = "危機的 (即時医療介入必須)";
+                message = "**警告：あなたの健康状態は極めて危機的です。** 身体と精神は、長期にわたる過負荷により崩壊寸前です。**命に関わる問題に発展する前に、直ちに医療機関の緊急窓口に連絡してください。** 一刻の猶予もありません。";
+                colorClass = "score-level-5";
+                actionPlan = [
+                    "【緊急連絡】: 今すぐ最も信頼できる家族または友人に連絡し、付き添いのもと医療機関（精神科、心療内科）へ向かう。",
+                    "【全ての活動停止】: 仕事、家事、社会的義務など、全ての活動を最低1週間完全に停止する。",
+                    "【環境離脱】: 必要であれば、環境を変える（実家に戻る、短期滞在施設を利用するなど）ことを検討し、ストレス源から物理的に離れる。"
+                ];
+            }
+
+            return { title, message, colorClass, level, actionPlan };
+        };
+
+        /**
+         * カテゴリ別スコアを危険度パーセンテージに変換
+         */
+        const getCategoryDangerLevel = (scores) => {
+            return {
+                physical: Math.min(100, Math.round((scores.physical / MAX_CATEGORY_SCORES.physical) * 100)),
+                mental: Math.min(100, Math.round((scores.mental / MAX_CATEGORY_SCORES.mental) * 100)),
+                social: Math.min(100, Math.round((scores.social / MAX_CATEGORY_SCORES.social) * 100))
+            };
+        };
+
+        /**
+         * SVGレーダーチャートの生成（最も重要な視覚化要素）
+         */
+        const renderRadarChart = (dangerLevels) => {
+            const size = 350; // SVGサイズを350に拡大 (ラベルのクリッピング防止)
+            const center = size / 2;
+            const radius = center * 0.8; // 最大レーダー半径
+            const dataPoints = [];
+            const categories = ['physical', 'mental', 'social'];
+            const labels = { physical: '身体症状', mental: '精神状態', social: '人間関係・環境' };
+            
+            // 3角形（3軸）の角度を計算
+            const angleSlice = (2 * Math.PI) / 3;
+
+            // データポイントの座標計算
+            for (let i = 0; i < categories.length; i++) {
+                // 危険度を0-1のスケールに変換
+                const value = dangerLevels[categories[i]] / 100; 
+                // 角度を計算 (上から時計回り)
+                const angle = Math.PI / 2 - i * angleSlice; 
+                
+                // 座標を計算
+                const x = center + radius * value * Math.cos(angle);
+                const y = center - radius * value * Math.sin(angle);
+                dataPoints.push(`${x},${y}`);
+            }
+
+            const polygonPoints = dataPoints.join(' ');
+            
+            // SVG生成開始
+            // viewBoxをサイズと合わせることで、レスポンシブなサイズ調整が可能
+            let svgHtml = `<svg width="100%" height="auto" viewBox="0 0 ${size} ${size}" class="radar-chart">`; 
+            
+            // 軸の描画
+            for (let i = 0; i < categories.length; i++) {
+                const angle = Math.PI / 2 - i * angleSlice;
+                const x = center + radius * Math.cos(angle);
+                const y = center - radius * Math.sin(angle);
+                // 軸
+                svgHtml += `<line x1="${center}" y1="${center}" x2="${x}" y2="${y}" stroke="#4b5563" stroke-width="1.5"/>`;
+            }
+
+            // スコアレベルの同心円を描画 (25%, 50%, 75%, 100%)
+            for(let j = 1; j <= 4; j++) {
+                const r = (radius / 4) * j;
+                const color = j < 3 ? '#374151' : '#f8717150'; // 50%を超えると赤系の警告色
+                // 3軸レーダーのフレーム（三角形）
+                let framePoints = [];
+                for(let i = 0; i < categories.length; i++) {
+                    const angle = Math.PI / 2 - i * angleSlice;
+                    framePoints.push(`${center + r * Math.cos(angle)},${center - r * Math.sin(angle)}`);
+                }
+                svgHtml += `<polygon points="${framePoints.join(' ')}" fill="none" stroke="${color}" stroke-width="1"/>`;
+            }
+
+            // データポリゴン（ストレスの形）
+            const fillOpacity = getResultAnalysis(totalScore).level >= 4 ? 0.6 : 0.4;
+            const strokeColor = getResultAnalysis(totalScore).level >= 4 ? '#ef4444' : '#1d9bf0';
+            svgHtml += `<polygon points="${polygonPoints}" fill="${strokeColor}" fill-opacity="${fillOpacity}" stroke="${strokeColor}" stroke-width="3"/>`;
+
+            // ラベルの描画 (可視性改善のための修正)
+            categories.forEach((key, i) => {
+                const angle = Math.PI / 2 - i * angleSlice;
+                // ラベルをさらに外側に配置 (1.5倍)
+                const x = center + (radius * 1.5) * Math.cos(angle);
+                const y = center - (radius * 1.5) * Math.sin(angle);
+                
+                // テキストの配置調整
+                let textAnchor = 'middle';
+                let dyOffset = '0.35em'; // 中央揃えのベースライン
+
+                if (i === 1) { // 右側
+                    textAnchor = 'start';
+                } else if (i === 2) { // 左側
+                    textAnchor = 'end';
+                } else { // 上側
+                    textAnchor = 'middle';
+                    dyOffset = '-0.5em'; // 上にずらす
+                }
+
+                // 視認性確保のため、フォントサイズ・太さ・影を強調
+                svgHtml += `<text 
+                    x="${x}" 
+                    y="${y}" 
+                    fill="#e7e9ea" 
+                    text-anchor="${textAnchor}" 
+                    dy="${dyOffset}" 
+                    font-size="18" 
+                    font-weight="900"
+                    style="text-shadow: 0 0 5px #000000, 0 0 5px #000000;" 
+                >
+                    ${labels[key]} (${dangerLevels[key]}%)
+                </text>`;
+            });
+
+            svgHtml += '</svg>';
+            return svgHtml;
+        };
+        
+        // --------------------------------------------------
+        // 画面レンダリング関数
+        // --------------------------------------------------
+
+        /**
+         * 1. 初期画面のレンダリング
+         */
+        const renderStartScreen = () => {
+            currentQuestionIndex = 0;
+            totalScore = 0;
+            selectedScore = null;
+            categoryScores = { physical: 0, mental: 0, social: 0 }; 
+
+            mainContent.innerHTML = `
+                <header class="text-center mb-10">
+                    <!-- タイトルを「ストレスチェッカー」に変更 -->
+                    <h1 class="text-4xl font-black mb-3 text-red-500">ストレスチェッカー</h1>
+                    <p class="text-gray-400 text-sm">あなたの心身の状態を、3カテゴリ${TOTAL_QUESTIONS}問で緊急分析します。</p>
+                </header>
+                
+                <div class="p-8 bg-[#202327] rounded-2xl border border-red-700/50 space-y-4 shadow-2xl">
+                    <p class="font-extrabold text-white text-xl border-b border-gray-700 pb-2">🚨 警告: 本ツールの目的</p>
+                    <ul class="list-disc list-inside text-sm text-gray-400 space-y-2 ml-4">
+                        <li>この診断は、あなたの**潜在的な危機レベル**を数値化し、即時の行動を促すためのものです。</li>
+                        <li>結果は5段階の深刻度で判定され、特に危険度の高い場合は**直ちに行動**するための具体的なプランが提示されます。</li>
+                        <li>**これは医療行為ではありません。** 高スコアが出た場合は、迷わず専門医に相談してください。</li>
+                    </ul>
+                </div>
+
+                <div class="text-center mt-12">
+                    <button onclick="startCheck()" class="btn-primary w-full text-xl py-4">
+                        緊急分析を開始する
+                    </button>
+                </div>
+            `;
+        };
+
+        /**
+         * 2. 質問画面のレンダリング
+         */
+        const renderQuestionScreen = () => {
+            if (currentQuestionIndex >= TOTAL_QUESTIONS) {
+                showResult();
+                return;
+            }
+
+            const questionData = QUESTIONS[currentQuestionIndex];
+            const qNum = currentQuestionIndex + 1;
+            selectedScore = null; 
+            
+            // プログレスバーの計算
+            const progress = (currentQuestionIndex / TOTAL_QUESTIONS) * 100;
+
+            const optionsHtml = questionData.options.map((opt, index) => `
+                <div class="answer-option flex justify-between items-center" data-score="${opt.score}" onclick="selectAnswer(this, ${opt.score}, '${questionData.key}')">
+                    <p class="text-base font-medium">${opt.label}</p>
+                    <p class="text-sm text-red-400 font-bold">${opt.score}点</p>
+                </div>
+            `).join('');
+
+            mainContent.innerHTML = `
+                <header class="mb-8">
+                    <div class="flex justify-between items-center mb-2">
+                        <p class="text-sm text-gray-400 font-bold">質問 ${qNum} / ${TOTAL_QUESTIONS}</p>
+                        <span class="category-box bg-red-900/40 text-red-300 text-xs py-1 px-3 rounded-full">${questionData.category}</span>
+                    </div>
+                    <div class="h-2 bg-[#2f3336] rounded-full overflow-hidden mb-6">
+                        <div class="progress-bar" style="width: ${progress}%;"></div>
+                    </div>
+                    
+                    <h2 class="text-2xl font-extrabold text-white">${questionData.text}</h2>
+                </header>
+
+                <div id="options-container" class="space-y-4 mb-10">
+                    ${optionsHtml}
+                </div>
+
+                <div class="text-center">
+                    <button id="next-button" onclick="nextQuestion()" class="btn-primary w-full opacity-50 cursor-not-allowed" disabled>
+                        ${qNum === TOTAL_QUESTIONS ? '最終分析へ' : '次の質問へ'}
+                    </button>
+                </div>
+            `;
+        };
+
+        /**
+         * 3. 結果画面のレンダリング
+         */
+        const showResult = () => {
+            const analysis = getResultAnalysis(totalScore);
+            const dangerLevels = getCategoryDangerLevel(categoryScores);
+            const { title, message, colorClass, actionPlan } = analysis;
+            
+            const borderColorClass = colorClass.replace('score-', 'border-').replace('text-', 'border-');
+            
+            const actionPlanHtml = actionPlan.map((step, index) => `
+                <li class="flex items-start space-x-3 p-3 bg-[#202327] rounded-lg">
+                    <span class="flex-shrink-0 text-xl font-black ${colorClass}">${index + 1}.</span>
+                    <p class="text-sm text-gray-200">${step}</p>
+                </li>
+            `).join('');
+
+
+            mainContent.innerHTML = `
+                <header class="text-center mb-8">
+                    <h1 class="text-3xl font-black mb-2 text-[#1d9bf0]">🚨 緊急分析レポート 🚨</h1>
+                    <p class="text-gray-500 text-sm font-bold">総合ストレス負荷: ${totalScore}点 / ${MAX_TOTAL_SCORE}点</p>
+                </header>
+
+                <div class="p-6 bg-[#202327] rounded-xl border-4 ${borderColorClass} text-center mb-8 shadow-2xl">
+                    <p class="text-sm text-gray-400 mb-2">【最終診断結果】</p>
+                    <p class="text-5xl font-extrabold ${colorClass}">${title}</p>
+                </div>
+
+                <h2 class="text-2xl font-bold mb-4 text-white">ストレスバランスの可視化</h2>
+                <div class="text-center mb-8">
+                    ${renderRadarChart(dangerLevels)}
+                </div>
+
+                <h2 class="text-2xl font-bold mb-4 text-white">緊急アクションプラン</h2>
+                <ol class="space-y-3 list-none">
+                    ${actionPlanHtml}
+                </ol>
+                
+                <div class="mt-8 p-4 bg-red-900/30 rounded-lg border border-red-600/50">
+                    <p class="text-lg font-bold text-red-400 mb-2">アナライザーからの最終警告</p>
+                    <p class="text-base text-white font-medium">${message}</p>
+                </div>
+
+                <div class="text-center mt-10">
+                    <button onclick="renderStartScreen()" class="btn-secondary w-full md:w-auto px-10">
+                        分析を終了する
+                    </button>
+                </div>
+            `;
+        };
+
+
+        // --------------------------------------------------
+        // イベントハンドラ
+        // --------------------------------------------------
+        
+        window.startCheck = () => {
+            renderQuestionScreen();
+        };
+
+        window.selectAnswer = (element, score, categoryKey) => {
+            selectedScore = { score, categoryKey };
+            
+            document.querySelectorAll('.answer-option').forEach(el => {
+                el.classList.remove('selected');
+            });
+            element.classList.add('selected');
+
+            const nextButton = document.getElementById('next-button');
+            nextButton.disabled = false;
+            nextButton.classList.remove('opacity-50', 'cursor-not-allowed');
+        };
+        
+        window.nextQuestion = () => {
+            if (selectedScore !== null) {
+                totalScore += selectedScore.score;
+                categoryScores[selectedScore.categoryKey] += selectedScore.score;
+                
+                currentQuestionIndex++;
+                renderQuestionScreen();
+            } else {
+                console.error("回答を選択してください。");
+            }
+        };
+
+        // --------------------------------------------------
+        // 初期化
+        // --------------------------------------------------
+        document.addEventListener('DOMContentLoaded', renderStartScreen);
+
+    </script>
+</body>
+</html>
